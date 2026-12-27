@@ -41,6 +41,8 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
 header h1{font-size:20px}
 header .btn{background:none;color:#fff;border:1.5px solid rgba(255,255,255,.65);font-weight:400}
 header .btn:hover{background:var(--navy2)}
+#todo{font-size:22px;font-weight:700;line-height:1.4;padding-top:18px}
+#todo:empty{display:none}
 .tools{display:flex;flex-wrap:wrap;gap:10px;padding:18px 0}
 .tools input{flex:1 1 100%}
 .tools .btn{flex:1}
@@ -78,6 +80,7 @@ dialog h2{font-size:21px}
 <div id="app" hidden>
   <header><div class="wrap"><h1>會員管理後台</h1><button class="btn" id="logout" type="button">登出</button></div></header>
   <main class="wrap">
+    <p id="todo" role="status"></p>
     <div class="tools">
       <input id="search" type="search" placeholder="搜尋稱呼、電話、Email、留言" aria-label="搜尋會員">
       <button class="btn plain" id="reload" type="button">重新整理</button>
@@ -130,6 +133,9 @@ function show(loggedIn) {
 }
 
 function render() {
+  // 未處理＝狀態是「新留言」，算全部會員，不受搜尋影響
+  const todo = members.filter(m => m.status === 'new').length;
+  $('todo').textContent = todo ? '還有 ' + todo + ' 位未處理' : '目前都處理完了';
   const q = $('search').value.trim().toLowerCase();
   const rows = members.filter(m => [m.name, m.phone, m.email, m.message].some(v => String(v || '').toLowerCase().includes(q)));
   $('info').textContent = !members.length ? '目前沒有會員' : q ? '找到 ' + rows.length + ' 位' : '共 ' + members.length + ' 位會員';
@@ -255,7 +261,7 @@ async function start() {
   db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   db.auth.onAuthStateChange(event => {
     if (event !== 'SIGNED_OUT') return;
-    members = []; $('list').replaceChildren(); $('search').value = '';
+    members = []; $('todo').textContent = ''; $('list').replaceChildren(); $('search').value = '';
     if ($('editor').open) $('editor').close();
     show(false);
   });
