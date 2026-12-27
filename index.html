@@ -263,7 +263,7 @@ ask.addEventListener('submit', async e => {
     const r = await fetch(CONTACT_URL, {method: 'POST', body: new URLSearchParams(new FormData(ask)), signal: AbortSignal.timeout(20000)});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     ask.reset();
-    askMsg.textContent = '已收到，店長會盡快回覆';
+    askMsg.replaceChildren('已收到，我們會盡快回覆您！歡迎加入我們的 LINE，傳現場照片或影片，並簡單說明狀況，能更快幫您判斷問題。', el('br'), outLink('👉 加 LINE 傳照片', 'https://lin.ee/pDK0Vet'));
   } catch (err) {
     console.error('留言送出失敗', err);
     askMsg.replaceChildren('送出失敗，請改用 LINE 聯絡：', outLink('加 LINE 問我們', 'https://lin.ee/pDK0Vet'));
