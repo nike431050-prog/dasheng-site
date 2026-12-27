@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<script>
+// 只要改這 2 行（publishable key 可以公開；secret key 絕對不要放這裡）
+const SUPABASE_URL = 'https://govpcqyyiqvhlkfyqzuv.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_UsvSNK5JmvdAUhcZ0tx6pQ_Eux23eTK';
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>會員管理後台｜大昇工程</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#131d28;--navy2:#1c2936;--gold:#f4c22f;--ink:#1b2530;--mute:#56636f;--pale:#edf1f4;--line:#d3dbe1;--bad:#a3261d}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--pale);color:var(--ink);font:400 16px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+h1,h2,p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #2f6fb5;outline-offset:2px}
+.btn{border:0;border-radius:8px;background:var(--gold);color:var(--navy);font-weight:700;padding:10px 20px;min-height:44px;cursor:pointer}
+.btn:hover{background:#ffd453}
+.btn.plain{background:#fff;border:1.5px solid #8795a1;font-weight:400}
+.btn.plain:hover{background:var(--pale)}
+.btn:disabled{opacity:.6;cursor:default}
+label{display:grid;gap:4px;font-weight:700}
+input,textarea,select{width:100%;background:#fff;border:1.5px solid #8795a1;border-radius:8px;padding:9px 12px;min-height:44px;font-weight:400}
+textarea{min-height:110px;resize:vertical}
+.error{color:var(--bad);font-weight:700}
+.error:empty{display:none}
+
+#login{min-height:100vh;background:var(--navy);display:grid;place-items:center;padding:20px}
+#login form{background:#fff;border-radius:12px;padding:28px 24px;width:100%;max-width:400px;display:grid;gap:16px}
+h1{font-size:24px;line-height:1.4}
+#login h1::after{content:"";display:block;width:48px;height:5px;background:var(--gold);margin-top:10px}
+
+header{background:var(--navy);color:#fff}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;padding-bottom:12px}
+header h1{font-size:20px}
+header .btn{background:none;color:#fff;border:1.5px solid rgba(255,255,255,.65);font-weight:400}
+header .btn:hover{background:var(--navy2)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;padding:18px 0}
+.tools input{flex:1 1 100%}
+.tools .btn{flex:1}
+#info{color:var(--mute);margin-bottom:10px}
+#list{display:grid;gap:12px;padding-bottom:40px}
+.member{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+.member h2{font-size:19px;overflow-wrap:anywhere}
+.member time{color:var(--mute);font-size:14px}
+.member p{overflow-wrap:anywhere;white-space:pre-wrap}
+.member .contact{color:var(--mute)}
+.act{display:flex;gap:10px;align-items:end}
+.act label{flex:1;font-size:14px}
+dialog{border:0;border-radius:12px;padding:24px 20px;width:min(520px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(19,29,40,.6)}
+dialog form{display:grid;gap:14px}
+dialog h2{font-size:21px}
+.row{display:flex;gap:10px;justify-content:flex-end}
+@media(min-width:760px){
+  .tools input{flex:1}.tools .btn{flex:none}
+  .member{grid-template-columns:200px 1fr 230px;gap:20px}
+}
+</style>
+</head>
+<body>
+<main id="login" hidden>
+  <form id="login-form">
+    <h1>會員管理後台</h1>
+    <label>Email<input name="email" type="email" autocomplete="username" required></label>
+    <label>密碼<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">登入</button>
+    <p class="error" id="login-error" role="alert"></p>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header><div class="wrap"><h1>會員管理後台</h1><button class="btn" id="logout" type="button">登出</button></div></header>
+  <main class="wrap">
+    <div class="tools">
+      <input id="search" type="search" placeholder="搜尋稱呼、電話、Email、留言" aria-label="搜尋會員">
+      <button class="btn plain" id="reload" type="button">重新整理</button>
+      <button class="btn" id="add" type="button">新增會員</button>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+    <p id="info" role="status"></p>
+    <div id="list"></div>
+  </main>
+</div>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <form id="editor-form">
+    <h2 id="editor-title"></h2>
+    <label>稱呼<input name="name" maxlength="50" required></label>
+    <label>電話<input name="phone" type="tel" maxlength="30"></label>
+    <label>Email<input name="email" type="email" maxlength="100"></label>
+    <label>想問什麼<textarea name="message" maxlength="1000"></textarea></label>
+    <p class="error" id="editor-error" role="alert"></p>
+    <div class="row">
+      <button class="btn plain" id="cancel" type="button">取消</button>
+      <button class="btn" type="submit">儲存</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const STATUS = {new: '新留言', contacted: '已聯絡', done: '已完成'};
+const PAGE = 1000;
+let db, members = [], editing = null;
+
+// 客人填的字一律用 textContent，只當純文字
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function explain(err) {
+  const m = String(err && err.message || err);
+  if (/invalid login credentials/i.test(m)) return 'Email 或密碼不對';
+  if (/email not confirmed/i.test(m)) return '這個帳號還沒確認，請重建帳號並勾選 Auto confirm user';
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return '連不上資料庫，請檢查網路，或到 Supabase 看專案是否暫停（' + m + '）';
+  return m;
+}
+function show(loggedIn) {
+  $('login').hidden = loggedIn;
+  $('app').hidden = !loggedIn;
+}
+
+function render() {
+  const q = $('search').value.trim().toLowerCase();
+  const rows = members.filter(m => [m.name, m.phone, m.email, m.message].some(v => String(v || '').toLowerCase().includes(q)));
+  $('info').textContent = !members.length ? '目前沒有會員' : q ? '找到 ' + rows.length + ' 位' : '共 ' + members.length + ' 位會員';
+  $('list').replaceChildren(...rows.map(card));
+}
+function card(m) {
+  const box = el('article', '', 'member');
+  const who = el('div'), what = el('div'), act = el('div', '', 'act');
+  who.append(el('h2', m.name || '（沒有稱呼）'),
+    el('time', new Date(m.created_at).toLocaleString('zh-TW', {timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short'})));
+  what.append(el('p', [m.phone, m.email].filter(Boolean).join('\n') || '（沒有電話和 Email）', 'contact'), el('p', m.message || '（沒有留言）'));
+  const label = el('label', '狀態'), sel = el('select');
+  const options = m.status in STATUS ? STATUS : {[m.status]: m.status, ...STATUS};
+  for (const [value, text] of Object.entries(options)) sel.append(new Option(text, value));
+  sel.value = m.status;
+  sel.onchange = async () => {
+    sel.disabled = true;
+    $('error').textContent = '';
+    try {
+      await save({status: sel.value}, m.id);
+    } catch (err) {
+      $('error').textContent = '狀態沒有存成功：' + explain(err);
+    }
+    render();
+  };
+  label.append(sel);
+  const edit = el('button', '修改', 'btn plain');
+  edit.type = 'button';
+  edit.onclick = () => openEditor(m);
+  act.append(label, edit);
+  box.append(who, what, act);
+  return box;
+}
+
+async function load() {
+  $('error').textContent = '';
+  $('info').textContent = '讀取中…';
+  $('reload').disabled = true;
+  try {
+    const all = [];
+    for (;;) {
+      const {data, error} = await db.from('members')
+        .select('id,name,phone,email,message,status,created_at')
+        .order('created_at', {ascending: false}).order('id', {ascending: false})
+        .range(all.length, all.length + PAGE - 1);
+      if (error) throw error;
+      all.push(...data);
+      if (data.length < PAGE) break;
+    }
+    members = all;
+    render();
+  } catch (err) {
+    $('info').textContent = '';
+    $('error').textContent = '名單讀取失敗：' + explain(err);
+  }
+  $('reload').disabled = false;
+}
+// 有 id 是修改，沒有 id 是新增；存成功才更新畫面上的資料
+async function save(values, id) {
+  const table = db.from('members');
+  const {data, error} = await (id ? table.update(values).eq('id', id) : table.insert(values))
+    .select('id,name,phone,email,message,status,created_at');
+  if (error) throw error;
+  if (!data.length) throw new Error('資料庫沒有更新任何資料，請確認是用店長帳號登入');
+  if (id) members = members.map(m => m.id === id ? data[0] : m);
+  else members.unshift(data[0]);
+}
+
+function openEditor(m) {
+  editing = m ? m.id : null;
+  $('editor-title').textContent = m ? '修改會員資料' : '新增會員';
+  $('editor-error').textContent = '';
+  for (const k of ['name', 'phone', 'email', 'message']) $('editor-form').elements[k].value = m && m[k] || '';
+  $('editor').showModal();
+}
+$('editor-form').onsubmit = async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('[type=submit]');
+  btn.disabled = true;
+  $('editor-error').textContent = '';
+  try {
+    const values = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, v.trim()]));
+    await save(values, editing);
+    $('editor').close();
+    if (!editing) $('search').value = '';
+    render();
+  } catch (err) {
+    $('editor-error').textContent = '沒有存成功：' + explain(err);
+  }
+  btn.disabled = false;
+};
+$('cancel').onclick = () => $('editor').close();
+$('add').onclick = () => openEditor(null);
+$('reload').onclick = load;
+$('search').oninput = render;
+
+$('login-form').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, btn = f.querySelector('button');
+  btn.disabled = true; btn.textContent = '登入中…';
+  $('login-error').textContent = '';
+  try {
+    const {error} = await db.auth.signInWithPassword({email: f.elements.email.value.trim(), password: f.elements.password.value});
+    if (error) throw error;
+    f.reset();
+    show(true);
+    load();
+  } catch (err) {
+    $('login-error').textContent = '登入失敗：' + explain(err);
+  }
+  btn.disabled = false; btn.textContent = '登入';
+};
+$('logout').onclick = async () => {
+  await db.auth.signOut({scope: 'local'});
+};
+
+async function start() {
+  show(false);
+  const stop = text => { $('login-error').textContent = text; $('login-form').querySelector('button').disabled = true; };
+  if (!/^https:\/\//.test(SUPABASE_URL) || /^請/.test(SUPABASE_KEY)) return stop('還沒填 Project URL 和 publishable key（在 admin.html 最上面兩行）');
+  if (/^sb_secret_/.test(SUPABASE_KEY)) return stop('這是 secret key，不能放在網頁。請換成 sb_publishable_ 開頭的 key');
+  if (!window.supabase) return stop('連線工具載入失敗，請檢查網路後重新整理');
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  db.auth.onAuthStateChange(event => {
+    if (event !== 'SIGNED_OUT') return;
+    members = []; $('list').replaceChildren(); $('search').value = '';
+    if ($('editor').open) $('editor').close();
+    show(false);
+  });
+  const {data} = await db.auth.getSession();
+  if (data.session) { show(true); load(); }
+}
+start();
+</script>
+</body>
+</html>
